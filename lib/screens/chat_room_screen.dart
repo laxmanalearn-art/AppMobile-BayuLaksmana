@@ -8,6 +8,7 @@ import 'package:soal2_profil_app/models/chat.dart';
 import 'package:soal2_profil_app/notification_service.dart';
 import 'package:soal2_profil_app/utils/chat_format.dart';
 import 'package:soal2_profil_app/widgets/chat_widget.dart';
+import 'package:soal2_profil_app/widgets/streak_widget.dart';
 
 /// [Materi 10] Ruang chat (seperti layar percakapan WhatsApp).
 ///
@@ -18,12 +19,14 @@ class ChatRoomScreen extends StatefulWidget {
   final int chatId;
   final String title;
   final int avatarSeed;
+  final ChatStreak? initialStreak;
 
   const ChatRoomScreen({
     super.key,
     required this.chatId,
     required this.title,
     this.avatarSeed = 0,
+    this.initialStreak,
   });
 
   /// Chat yang sedang dibuka di layar. NotificationService memakai ini
@@ -53,12 +56,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   bool _fetching = false;
   bool _loadingOlder = false;
 
+  ChatStreak? _streak;
+  List<StreakBadge> _tiers = StreakBadge.defaultTiers;
+
   Timer? _pollTimer;
   StreamSubscription? _pushSub;
 
   @override
   void initState() {
     super.initState();
+    _streak = widget.initialStreak;
     ChatRoomScreen.activeChatId = widget.chatId;
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
@@ -124,6 +131,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         _loading = false;
       });
       _markRead();
+      _loadStreak();
       _startPolling();
     } on ApiException catch (e) {
       if (mounted) {
@@ -170,7 +178,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         _deliveredUpTo = page.deliveredUpTo;
         _readUpTo = page.readUpTo;
       });
-      if (adaPesanMasuk) _markRead();
+      if (adaPesanMasuk) {
+        _markRead();
+        _loadStreak();
+      }
     } on ApiException catch (e) {
       debugPrint('[CHAT] Gagal mengambil pesan baru: $e');
     } finally {
@@ -235,6 +246,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     }
   }
 
+  Future<void> _loadStreak() async {
+    try {
+      final detail = await ApiService.getChatStreak(widget.chatId);
+      if (!mounted) return;
+      setState(() {
+        _streak = detail.streak;
+        _tiers = detail.tiers;
+      });
+    } on ApiException catch (e) {
+      debugPrint('[STREAK] Gagal memuat streak: $e');
+    }
+  }
+
+  void _openStreakSheet() {
+    final streak = _streak;
+    if (streak == null) return;
+    showStreakDetailSheet(
+      context,
+      streak: streak,
+      peerName: widget.title,
+      tiers: _tiers,
+    );
+  }
+
   // ------------------------------------------------------------ KIRIM
 
   String _newClientId() =>
@@ -259,11 +294,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   /// 2. Kirim ke server. Berhasil → ganti dengan versi server. Gagal → status ⚠️.
   Future<void> _deliver(ChatMessage pending) async {
     try {
-      final saved = await ApiService.sendMessage(
+      final result = await ApiService.sendMessage(
         widget.chatId,
         pending.body,
         pending.clientId!,
       );
+      final saved = result.message;
+      final newStreak = result.streak;
       if (!mounted) return;
       setState(() {
         final i = _messages.indexWhere(
@@ -274,7 +311,28 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         } else {
           _mergeFromServer(saved); // sudah keburu masuk lewat polling
         }
+        if (newStreak != null) {
+          _streak = newStreak;
+        }
       });
+      if (newStreak != null) {
+        if (newStreak.badgeUpgraded && newStreak.badge.isUnlocked) {
+          showBadgeUpgradeDialog(
+            context,
+            streak: newStreak,
+            peerName: widget.title,
+          );
+        } else if (newStreak.streakIncremented) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                '🔥 Streak dengan ${widget.title} naik jadi ${newStreak.currentStreak} hari!',
+              ),
+            ),
+          );
+        }
+      }
     } on ApiException catch (e) {
       debugPrint('[CHAT] Gagal mengirim: $e');
       if (!mounted) return;
@@ -328,6 +386,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
             ),
           ],
         ),
+        actions: [
+          if (_streak != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Center(
+                child: StreakChip(
+                  streak: _streak!,
+                  showTitle: true,
+                  onDarkBackground: true,
+                  onTap: _openStreakSheet,
+                ),
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [

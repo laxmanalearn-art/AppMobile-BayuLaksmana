@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:soal2_profil_app/api/api_service.dart';
 import 'package:soal2_profil_app/fcm_token_card.dart';
+import 'package:soal2_profil_app/models/chat.dart';
 import 'package:soal2_profil_app/models/user_profile.dart';
 import 'package:soal2_profil_app/notification_service.dart';
 import 'package:soal2_profil_app/screens/inbox_screen.dart';
 import 'package:soal2_profil_app/screens/chat_list_screen.dart';
 import 'package:soal2_profil_app/screens/profile_screen.dart';
+import 'package:soal2_profil_app/screens/streaks_screen.dart';
+import 'package:soal2_profil_app/widgets/streak_widget.dart';
 
 /// Dashboard setelah login.
 ///
@@ -31,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   final int _unread = 0;
   int _chatUnread = 0;
+  StreakSummary? _streakSummary;
 
   StreamSubscription? _messageSub;
 
@@ -77,7 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return profile;
   }
 
-  /// Memuat jumlah pesan chat yang belum dibaca.
+  /// Memuat jumlah pesan chat belum dibaca dan ringkasan streak.
   Future<void> _loadUnread() async {
     try {
       final chats = await ApiService.getChats();
@@ -89,6 +93,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       });
     } on ApiException catch (e) {
       debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
+    }
+
+    try {
+      final streaks = await ApiService.getMyStreaks();
+      if (!mounted) return;
+      setState(() {
+        _streakSummary = streaks;
+      });
+    } on ApiException catch (e) {
+      debugPrint('[API] Gagal memuat ringkasan streak: $e');
     }
   }
 
@@ -137,6 +151,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ChatListScreen()),
+    );
+
+    if (!mounted) return;
+
+    await _loadUnread();
+  }
+
+  /// Membuka halaman Chat Streak & Badge.
+  Future<void> _openStreaks() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const StreaksScreen()),
     );
 
     if (!mounted) return;
@@ -317,6 +343,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
+        ),
+
+        const SizedBox(height: 8),
+
+        // Ringkasan Chat Streak & Badge.
+        StreakBadgeCard(
+          summary: _streakSummary,
+          onTap: _openStreaks,
         ),
 
         const SizedBox(height: 8),

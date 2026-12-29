@@ -299,11 +299,11 @@ class ApiService {
   }
 
   /// POST /api/me/chats/{id}/messages
-  /// Mengirim pesan.
+  /// Mengirim pesan sekaligus menerima pembaruan streak (bila chat private).
   ///
   /// clientId yang sama boleh dikirim ulang.
   /// Server diharapkan tidak membuat pesan duplikat.
-  static Future<ChatMessage> sendMessage(
+  static Future<SendMessageResult> sendMessage(
     int chatId,
     String body,
     String clientId,
@@ -314,12 +314,38 @@ class ApiService {
       body: {'body': body, 'client_id': clientId},
     );
 
-    return ChatMessage.fromJson(json['data'] as Map<String, dynamic>);
+    final rawStreak = json['streak'];
+    return SendMessageResult(
+      message: ChatMessage.fromJson(json['data'] as Map<String, dynamic>),
+      streak: rawStreak is Map<String, dynamic>
+          ? ChatStreak.fromJson(rawStreak)
+          : null,
+    );
   }
 
   /// PATCH /api/me/chats/{id}/read
   /// Menandai semua pesan dalam percakapan sudah dibaca.
   static Future<void> markChatRead(int chatId) async {
     await _send('PATCH', '/me/chats/$chatId/read');
+  }
+
+  /// GET /api/me/chats/{id}/streak
+  /// Mengambil detail streak & daftar tingkatan badge untuk satu chat private.
+  static Future<ChatStreakDetail> getChatStreak(int chatId) async {
+    final json = await _send('GET', '/me/chats/$chatId/streak');
+    final tiers = (json['tiers'] as List? ?? const [])
+        .map((t) => StreakBadge.fromJson(t as Map<String, dynamic>))
+        .toList();
+    return ChatStreakDetail(
+      streak: ChatStreak.fromJson(json['data'] as Map<String, dynamic>),
+      tiers: tiers.isEmpty ? StreakBadge.defaultTiers : tiers,
+    );
+  }
+
+  /// GET /api/me/streaks
+  /// Mengambil ringkasan semua chat streak & badge tertinggi milik user.
+  static Future<StreakSummary> getMyStreaks() async {
+    final json = await _send('GET', '/me/streaks');
+    return StreakSummary.fromJson(json['data'] as Map<String, dynamic>);
   }
 }
