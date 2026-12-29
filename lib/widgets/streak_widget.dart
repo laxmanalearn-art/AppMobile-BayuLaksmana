@@ -109,6 +109,7 @@ class StreakChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = StreakStyle.ofStreak(streak);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isActive = streak.isActiveToday;
     final hasStreak = streak.currentStreak > 0;
     final isWaiting = !hasStreak && (streak.mySentToday || streak.peerSentToday);
@@ -119,22 +120,25 @@ class StreakChip extends StatelessWidget {
 
     if (onDarkBackground) {
       bg = isActive
-          ? style.color.withValues(alpha: 0.92)
+          ? style.color.withValues(alpha: 0.96)
           : Colors.white.withValues(alpha: 0.18);
       fg = Colors.white;
-      border = Colors.white.withValues(alpha: isActive ? 0.45 : 0.3);
+      border = Colors.white.withValues(alpha: isActive ? 0.5 : 0.32);
     } else if (hasStreak && isActive) {
-      bg = style.color.withValues(alpha: 0.14);
-      fg = style.color;
-      border = style.color.withValues(alpha: 0.45);
+      final tint = isDark ? style.accent : style.color;
+      bg = style.color.withValues(alpha: isDark ? 0.24 : 0.14);
+      fg = tint;
+      border = tint.withValues(alpha: 0.5);
     } else if (hasStreak) {
-      bg = Colors.amber.withValues(alpha: 0.12);
-      fg = Colors.orange.shade800;
-      border = Colors.orange.withValues(alpha: 0.4);
+      final tint = isDark ? Colors.amber.shade300 : Colors.orange.shade900;
+      bg = Colors.amber.withValues(alpha: isDark ? 0.18 : 0.14);
+      fg = tint;
+      border = tint.withValues(alpha: 0.45);
     } else {
-      bg = Colors.grey.withValues(alpha: 0.12);
-      fg = Colors.grey.shade700;
-      border = Colors.grey.withValues(alpha: 0.3);
+      final tint = isDark ? Colors.grey.shade300 : Colors.grey.shade700;
+      bg = Colors.grey.withValues(alpha: isDark ? 0.2 : 0.12);
+      fg = tint;
+      border = tint.withValues(alpha: 0.32);
     }
 
     final icon = streak.badge.level >= 4 && hasStreak
@@ -266,7 +270,10 @@ class StreakBadgeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           'Chat Streak',
@@ -275,8 +282,7 @@ class StreakBadgeCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (highest.isUnlocked) ...[
-                          const SizedBox(width: 8),
+                        if (highest.isUnlocked)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -288,6 +294,8 @@ class StreakBadgeCard extends StatelessWidget {
                             ),
                             child: Text(
                               highest.title!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -295,7 +303,6 @@ class StreakBadgeCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -322,7 +329,9 @@ class StreakBadgeCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.orange.shade800,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.amber.shade300
+                              : Colors.orange.shade900,
                         ),
                       ),
                     ],
@@ -548,6 +557,8 @@ Future<void> showStreakDetailSheet(
               ...tiers.map((tier) {
                 final unlocked = streak.currentStreak >= tier.minDays;
                 final tStyle = StreakStyle.ofBadge(tier);
+                final isDark = theme.brightness == Brightness.dark;
+                final tierTextColor = isDark ? tStyle.accent : tStyle.color;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(
@@ -556,12 +567,12 @@ Future<void> showStreakDetailSheet(
                   ),
                   decoration: BoxDecoration(
                     color: unlocked
-                        ? tStyle.color.withValues(alpha: 0.1)
+                        ? tStyle.color.withValues(alpha: isDark ? 0.2 : 0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: unlocked
-                          ? tStyle.color.withValues(alpha: 0.5)
+                          ? tierTextColor.withValues(alpha: 0.55)
                           : Colors.grey.withValues(alpha: 0.3),
                     ),
                   ),
@@ -587,7 +598,7 @@ Future<void> showStreakDetailSheet(
                               tier.title ?? tier.key,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                color: unlocked ? tStyle.color : null,
+                                color: unlocked ? tierTextColor : null,
                               ),
                             ),
                             Text(
@@ -606,14 +617,14 @@ Future<void> showStreakDetailSheet(
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
-                          color: unlocked ? tStyle.color : Colors.grey,
+                          color: unlocked ? tierTextColor : Colors.grey,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Icon(
                         unlocked ? Icons.check_circle : Icons.lock_outline,
                         size: 18,
-                        color: unlocked ? tStyle.color : Colors.grey,
+                        color: unlocked ? tierTextColor : Colors.grey,
                       ),
                     ],
                   ),
@@ -635,7 +646,10 @@ class _CheckInPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = done ? const Color(0xFF2E7D32) : Colors.grey;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = done
+        ? (isDark ? const Color(0xFF66BB6A) : const Color(0xFF2E7D32))
+        : (isDark ? Colors.grey.shade400 : Colors.grey.shade700);
     return Container(
       constraints: const BoxConstraints(maxWidth: 160),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

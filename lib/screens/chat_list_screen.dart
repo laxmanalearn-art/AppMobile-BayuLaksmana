@@ -94,7 +94,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
+        backgroundColor: ChatColors.appBar(context),
         foregroundColor: Colors.white,
         title: const Text('Chat'),
         actions: [

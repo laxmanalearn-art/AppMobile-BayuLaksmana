@@ -371,29 +371,80 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
   @override
   Widget build(BuildContext context) {
+    final streak = _streak;
     return Scaffold(
-      backgroundColor: ChatColors.background,
+      backgroundColor: ChatColors.chatBackground(context),
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
+        backgroundColor: ChatColors.appBar(context),
         foregroundColor: Colors.white,
         titleSpacing: 0,
-        title: Row(
-          children: [
-            ChatAvatar(name: widget.title, seed: widget.avatarSeed, radius: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(widget.title, overflow: TextOverflow.ellipsis),
+        title: InkWell(
+          onTap: streak == null ? null : _openStreakSheet,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Row(
+              children: [
+                ChatAvatar(
+                  name: widget.title,
+                  seed: widget.avatarSeed,
+                  radius: 19,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (streak != null && streak.badge.isUnlocked)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              StreakStyle.ofBadge(streak.badge).badgeIcon,
+                              size: 12,
+                              color: StreakStyle.ofBadge(streak.badge).accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                streak.badge.title!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         actions: [
-          if (_streak != null)
+          if (streak != null)
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: Center(
                 child: StreakChip(
-                  streak: _streak!,
-                  showTitle: true,
+                  streak: streak,
+                  showTitle: false,
                   onDarkBackground: true,
                   onTap: _openStreakSheet,
                 ),
@@ -431,10 +482,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       );
     }
     if (_messages.isEmpty) {
-      return const Center(
-        child: Text(
-          'Belum ada pesan.\nSapa duluan! 👋',
-          textAlign: TextAlign.center,
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(
+            color: ChatColors.dateChipBg(context),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            'Belum ada pesan.\nSapa duluan! 👋',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: ChatColors.dateChipText(context)),
+          ),
         ),
       );
     }
@@ -478,18 +537,26 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   }
 
   Widget _buildInput() {
+    final dark = ChatColors.isDark(context);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: ChatColors.inputBg(context),
                   borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: dark ? Colors.black26 : Colors.black12,
+                      blurRadius: 2,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
@@ -498,18 +565,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                   maxLines: 5,
                   maxLength: 2000,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
+                  style: TextStyle(
+                    color: ChatColors.messageText(context),
+                    fontSize: 15.5,
+                  ),
+                  cursorColor: ChatColors.accent,
+                  decoration: InputDecoration(
                     hintText: 'Ketik pesan',
+                    hintStyle: TextStyle(color: ChatColors.inputHint(context)),
                     border: InputBorder.none,
                     counterText: '',
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             FloatingActionButton.small(
               heroTag: 'send',
-              backgroundColor: ChatColors.primary,
+              backgroundColor: ChatColors.accent,
               foregroundColor: Colors.white,
               onPressed: _send,
               child: const Icon(Icons.send),

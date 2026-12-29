@@ -57,7 +57,7 @@ class _StreaksScreenState extends State<StreaksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
+        backgroundColor: ChatColors.appBar(context),
         foregroundColor: Colors.white,
         title: const Text('Chat Streak & Badge'),
       ),
@@ -263,11 +263,13 @@ class _StreaksScreenState extends State<StreaksScreen> {
         const SizedBox(height: 8),
         ...tiers.map((tier) {
           final tStyle = StreakStyle.ofBadge(tier);
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final unlockedColor = isDark ? tStyle.accent : tStyle.color;
           final unlocked = data.bestStreak >= tier.minDays;
           return Card(
             elevation: 0,
             color: unlocked
-                ? tStyle.color.withValues(alpha: 0.1)
+                ? tStyle.color.withValues(alpha: isDark ? 0.2 : 0.1)
                 : Theme.of(context).colorScheme.surfaceContainerHighest
                       .withValues(alpha: 0.45),
             margin: const EdgeInsets.only(bottom: 8),
@@ -285,7 +287,7 @@ class _StreaksScreenState extends State<StreaksScreen> {
                 tier.title ?? tier.key,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: unlocked ? tStyle.color : null,
+                  color: unlocked ? unlockedColor : null,
                 ),
               ),
               subtitle: Text(tier.description),
@@ -293,7 +295,7 @@ class _StreaksScreenState extends State<StreaksScreen> {
                 '${tier.minDays} hari',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: unlocked ? tStyle.color : Colors.grey,
+                  color: unlocked ? unlockedColor : Colors.grey,
                 ),
               ),
             ),
