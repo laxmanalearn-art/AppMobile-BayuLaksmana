@@ -10,7 +10,7 @@ class ApiConfig {
 
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://aerobics-baritone-amuser.ngrok-free.dev/',
+    defaultValue: 'https://aerobics-baritone-amuser.ngrok-free.dev/api',
   );
 
   /// Batas waktu menunggu respons server.

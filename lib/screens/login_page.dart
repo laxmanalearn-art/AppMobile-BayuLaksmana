@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:soal2_profil_app/screens/dashboard_screen.dart';
-import 'package:soal2_profil_app/screens/profile_page.dart';
 
 class LoginPage extends StatefulWidget {
   final ValueChanged<ThemeMode> onThemeChanged;

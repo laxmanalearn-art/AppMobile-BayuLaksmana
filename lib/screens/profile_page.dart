@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:soal2_profil_app/widgets/info_tile.dart';
