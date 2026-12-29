@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:soal2_profil_app/models/profile.dart';
 
 class EditProfilePage extends StatefulWidget {

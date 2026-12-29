@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:soal2_profil_app/screens/profile_page.dart';
+import 'package:soal2_profil_app/screens/dashboard_screen.dart';
 
 class LoginPage extends StatefulWidget {
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -49,10 +49,7 @@ class _LoginPageState extends State<LoginPage> {
       if (user != null) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (context) =>
-                ProfilePage(onThemeChanged: widget.onThemeChanged),
-          ),
+          MaterialPageRoute(builder: (context) => DashboardScreen(user: user)),
         );
       }
     } on FirebaseAuthException catch (e) {
