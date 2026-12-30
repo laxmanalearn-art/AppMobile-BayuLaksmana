@@ -121,6 +121,224 @@ class ChatMessage {
   }
 }
 
+/// Tingkatan badge chat streak (Teman, Sahabat, Sahabat Super, Someone Special).
+class StreakBadge {
+  final int level;
+  final String key;
+  final String? title;
+  final int minDays;
+  final String colorHex;
+  final String description;
+  final int? daysRemaining;
+
+  const StreakBadge({
+    required this.level,
+    required this.key,
+    this.title,
+    required this.minDays,
+    required this.colorHex,
+    this.description = '',
+    this.daysRemaining,
+  });
+
+  factory StreakBadge.fromJson(Map<String, dynamic> json) => StreakBadge(
+        level: json['level'] as int? ?? 0,
+        key: json['key'] as String? ?? 'none',
+        title: json['title'] as String?,
+        minDays: json['min_days'] as int? ?? 0,
+        colorHex: json['color'] as String? ?? '#9E9E9E',
+        description: json['description'] as String? ?? '',
+        daysRemaining: json['days_remaining'] as int?,
+      );
+
+  bool get isUnlocked => level > 0 && title != null;
+
+  static const List<StreakBadge> defaultTiers = [
+    StreakBadge(
+      level: 1,
+      key: 'teman',
+      title: 'Teman',
+      minDays: 3,
+      colorHex: '#FB8C00',
+      description: 'Ngobrol bareng 3 hari berturut-turut',
+    ),
+    StreakBadge(
+      level: 2,
+      key: 'sahabat',
+      title: 'Sahabat',
+      minDays: 7,
+      colorHex: '#F4511E',
+      description: 'Kompak seminggu penuh tanpa putus',
+    ),
+    StreakBadge(
+      level: 3,
+      key: 'sahabat_super',
+      title: 'Sahabat Super',
+      minDays: 14,
+      colorHex: '#8E24AA',
+      description: '2 minggu nonstop selalu saling sapa',
+    ),
+    StreakBadge(
+      level: 4,
+      key: 'someone_special',
+      title: 'Someone Special',
+      minDays: 30,
+      colorHex: '#E91E63',
+      description: 'Sebulan penuh tak terpisahkan!',
+    ),
+  ];
+
+  static const StreakBadge none = StreakBadge(
+    level: 0,
+    key: 'none',
+    title: null,
+    minDays: 0,
+    colorHex: '#9E9E9E',
+    description: 'Chat setiap hari untuk mulai membuka badge',
+  );
+}
+
+/// State chat streak harian untuk satu percakapan private.
+class ChatStreak {
+  final int currentStreak;
+  final int longestStreak;
+  final DateTime? lastActiveDate;
+  final bool isActiveToday;
+  final bool isAtRisk;
+  final bool mySentToday;
+  final bool peerSentToday;
+  final String status; // active, waiting_peer, waiting_me, at_risk, broken, inactive
+  final StreakBadge badge;
+  final StreakBadge? nextBadge;
+  final bool streakIncremented;
+  final bool badgeUpgraded;
+
+  const ChatStreak({
+    required this.currentStreak,
+    required this.longestStreak,
+    this.lastActiveDate,
+    required this.isActiveToday,
+    required this.isAtRisk,
+    required this.mySentToday,
+    required this.peerSentToday,
+    required this.status,
+    required this.badge,
+    this.nextBadge,
+    this.streakIncremented = false,
+    this.badgeUpgraded = false,
+  });
+
+  factory ChatStreak.fromJson(Map<String, dynamic> json) => ChatStreak(
+        currentStreak: json['current_streak'] as int? ?? 0,
+        longestStreak: json['longest_streak'] as int? ?? 0,
+        lastActiveDate: json['last_active_date'] == null
+            ? null
+            : DateTime.tryParse(json['last_active_date'] as String),
+        isActiveToday: json['is_active_today'] as bool? ?? false,
+        isAtRisk: json['is_at_risk'] as bool? ?? false,
+        mySentToday: json['my_sent_today'] as bool? ?? false,
+        peerSentToday: json['peer_sent_today'] as bool? ?? false,
+        status: json['status'] as String? ?? 'inactive',
+        badge: json['badge'] is Map<String, dynamic>
+            ? StreakBadge.fromJson(json['badge'] as Map<String, dynamic>)
+            : StreakBadge.none,
+        nextBadge: json['next_badge'] is Map<String, dynamic>
+            ? StreakBadge.fromJson(json['next_badge'] as Map<String, dynamic>)
+            : null,
+        streakIncremented: json['streak_incremented'] as bool? ?? false,
+        badgeUpgraded: json['badge_upgraded'] as bool? ?? false,
+      );
+
+  /// Tampil di daftar chat jika streak sudah berjalan atau salah satu sudah menyapa hari ini.
+  bool get shouldShowInList =>
+      currentStreak > 0 || mySentToday || peerSentToday;
+
+  /// Progres menuju badge berikutnya (0.0 .. 1.0).
+  double get progressToNext {
+    final next = nextBadge;
+    if (next == null) return 1.0;
+    final start = badge.minDays;
+    final span = next.minDays - start;
+    if (span <= 0) return 1.0;
+    return ((currentStreak - start) / span).clamp(0.0, 1.0);
+  }
+}
+
+/// Detail streak dari GET /api/me/chats/{id}/streak.
+class ChatStreakDetail {
+  final ChatStreak streak;
+  final List<StreakBadge> tiers;
+
+  const ChatStreakDetail({required this.streak, required this.tiers});
+}
+
+/// Item streak per teman pada GET /api/me/streaks.
+class StreakSummaryItem {
+  final int conversationId;
+  final ChatUser peer;
+  final ChatStreak streak;
+
+  const StreakSummaryItem({
+    required this.conversationId,
+    required this.peer,
+    required this.streak,
+  });
+
+  factory StreakSummaryItem.fromJson(Map<String, dynamic> json) =>
+      StreakSummaryItem(
+        conversationId: json['conversation_id'] as int,
+        peer: ChatUser.fromJson(json['peer'] as Map<String, dynamic>),
+        streak: ChatStreak.fromJson(json['streak'] as Map<String, dynamic>),
+      );
+}
+
+/// Ringkasan seluruh streak milik user (GET /api/me/streaks).
+class StreakSummary {
+  final int activeCount;
+  final int atRiskCount;
+  final int bestStreak;
+  final StreakBadge highestBadge;
+  final List<StreakSummaryItem> items;
+  final List<StreakBadge> tiers;
+
+  const StreakSummary({
+    required this.activeCount,
+    required this.atRiskCount,
+    required this.bestStreak,
+    required this.highestBadge,
+    required this.items,
+    required this.tiers,
+  });
+
+  factory StreakSummary.fromJson(Map<String, dynamic> json) => StreakSummary(
+        activeCount: json['active_count'] as int? ?? 0,
+        atRiskCount: json['at_risk_count'] as int? ?? 0,
+        bestStreak: json['best_streak'] as int? ?? 0,
+        highestBadge: json['highest_badge'] is Map<String, dynamic>
+            ? StreakBadge.fromJson(
+                json['highest_badge'] as Map<String, dynamic>,
+              )
+            : StreakBadge.none,
+        items: (json['items'] as List? ?? const [])
+            .map(
+              (item) =>
+                  StreakSummaryItem.fromJson(item as Map<String, dynamic>),
+            )
+            .toList(),
+        tiers: (json['tiers'] as List? ?? const [])
+            .map((t) => StreakBadge.fromJson(t as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// Hasil POST /api/me/chats/{id}/messages (beserta update streak bila private chat).
+class SendMessageResult {
+  final ChatMessage message;
+  final ChatStreak? streak;
+
+  const SendMessageResult({required this.message, this.streak});
+}
+
 /// Satu percakapan di daftar chat (GET /api/me/chats).
 class Conversation {
   final int id;
@@ -131,6 +349,7 @@ class Conversation {
   final int unreadCount;
   final int deliveredUpTo;
   final int readUpTo;
+  final ChatStreak? streak;
 
   const Conversation({
     required this.id,
@@ -141,6 +360,7 @@ class Conversation {
     this.unreadCount = 0,
     this.deliveredUpTo = 0,
     this.readUpTo = 0,
+    this.streak,
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
@@ -156,6 +376,9 @@ class Conversation {
         unreadCount: json['unread_count'] as int? ?? 0,
         deliveredUpTo: json['delivered_up_to'] as int? ?? 0,
         readUpTo: json['read_up_to'] as int? ?? 0,
+        streak: json['streak'] is Map<String, dynamic>
+            ? ChatStreak.fromJson(json['streak'] as Map<String, dynamic>)
+            : null,
       );
 
   /// Status centang pesan terakhir (hanya berarti jika pesan itu milik kita).

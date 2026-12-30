@@ -6,8 +6,10 @@ import 'package:soal2_profil_app/models/chat.dart';
 import 'package:soal2_profil_app/notification_service.dart';
 import 'package:soal2_profil_app/screens/chat_room_screen.dart';
 import 'package:soal2_profil_app/screens/contacts_screen.dart';
+import 'package:soal2_profil_app/screens/streaks_screen.dart';
 import 'package:soal2_profil_app/utils/chat_format.dart';
 import 'package:soal2_profil_app/widgets/chat_widget.dart';
+import 'package:soal2_profil_app/widgets/streak_widget.dart';
 
 
 /// [Materi 10] Daftar percakapan → GET /api/me/chats
@@ -65,10 +67,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
           chatId: c.id,
           title: c.title,
           avatarSeed: c.peer?.id ?? c.id,
+          initialStreak: c.streak,
         ),
       ),
     );
-    _load(); // jumlah belum dibaca berubah setelah chat dibuka
+    _load(); // jumlah belum dibaca & streak berubah setelah chat dibuka
+  }
+
+  Future<void> _openStreaks() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const StreaksScreen()),
+    );
+    _load();
   }
 
   Future<void> _newChat() async {
@@ -83,9 +94,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
+        backgroundColor: ChatColors.appBar(context),
         foregroundColor: Colors.white,
         title: const Text('Chat'),
+        actions: [
+          IconButton(
+            tooltip: 'Chat Streak & Badge',
+            onPressed: _openStreaks,
+            icon: const Icon(Icons.local_fire_department),
+          ),
+        ],
       ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
       floatingActionButton: FloatingActionButton(
@@ -150,11 +168,21 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return ListTile(
       onTap: () => _open(c),
       leading: ChatAvatar(name: c.title, seed: c.peer?.id ?? c.id),
-      title: Text(
-        c.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w600),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              c.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (c.streak != null && c.streak!.shouldShowInList) ...[
+            const SizedBox(width: 6),
+            StreakChip(streak: c.streak!),
+          ],
+        ],
       ),
       subtitle: Row(
         children: [

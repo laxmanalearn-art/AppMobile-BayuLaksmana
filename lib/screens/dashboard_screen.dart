@@ -5,11 +5,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:soal2_profil_app/api/api_service.dart';
 import 'package:soal2_profil_app/fcm_token_card.dart';
+import 'package:soal2_profil_app/models/chat.dart';
 import 'package:soal2_profil_app/models/user_profile.dart';
 import 'package:soal2_profil_app/notification_service.dart';
 import 'package:soal2_profil_app/screens/inbox_screen.dart';
 import 'package:soal2_profil_app/screens/chat_list_screen.dart';
-import 'package:soal2_profil_app/screens/profile_screen.dart';
+import 'package:soal2_profil_app/screens/streaks_screen.dart';
+import 'package:soal2_profil_app/screens/user_profile_screen.dart';
+import 'package:soal2_profil_app/widgets/streak_widget.dart';
+import 'package:soal2_profil_app/models/run.dart';
+import 'package:soal2_profil_app/screens/run_history_screen.dart';
+import 'package:soal2_profil_app/screens/run_screen.dart';
 
 /// Dashboard setelah login.
 ///
@@ -28,10 +34,12 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<UserProfile> _profileFuture;
+  UserProfile? _currentProfile;
 
   final int _unread = 0;
   int _chatUnread = 0;
-
+  StreakSummary? _streakSummary;
+  RunTotals? _runTotals;
   StreamSubscription? _messageSub;
 
   @override
@@ -74,10 +82,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     await _loadUnread();
 
+    if (mounted) {
+      setState(() {
+        _currentProfile = profile;
+      });
+    }
     return profile;
   }
 
-  /// Memuat jumlah pesan chat yang belum dibaca.
+  /// Memuat jumlah pesan chat belum dibaca dan ringkasan streak.
   Future<void> _loadUnread() async {
     try {
       final chats = await ApiService.getChats();
@@ -90,11 +103,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } on ApiException catch (e) {
       debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
     }
+    try {
+      final runs = await ApiService.getRuns(limit: 1);
+      if (mounted) setState(() => _runTotals = runs.totals);
+    } on ApiException catch (e) {
+      debugPrint('[API] Gagal memuat ringkasan lari: $e');
+    }
+
+    try {
+      final streaks = await ApiService.getMyStreaks();
+      if (!mounted) return;
+      setState(() {
+        _streakSummary = streaks;
+      });
+    } on ApiException catch (e) {
+      debugPrint('[API] Gagal memuat ringkasan streak: $e');
+    }
   }
 
   /// Memuat ulang profil ketika terjadi kesalahan.
   void _retry() {
     setState(() {
+      _currentProfile = null;
       _profileFuture = _syncWithBackend();
     });
   }
@@ -107,13 +137,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _openProfile(UserProfile profile) async {
     final updated = await Navigator.push<UserProfile>(
       context,
-      MaterialPageRoute(builder: (_) => ProfileScreen(profile: profile)),
+      MaterialPageRoute(
+        builder: (_) => UserProfileScreen(
+          profile: profile,
+          fallbackPhotoUrl: widget.user.photoURL,
+        ),
+      ),
     );
 
     if (!mounted) return;
 
     if (updated != null) {
       setState(() {
+        _currentProfile = updated;
         _profileFuture = Future.value(updated);
       });
     }
@@ -137,6 +173,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ChatListScreen()),
+    );
+
+    if (!mounted) return;
+
+    await _loadUnread();
+  }
+
+  Future<void> _openRun() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RunScreen()),
+    );
+    if (!mounted) return;
+    await _loadUnread();
+  }
+
+  Future<void> _openRunHistory() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RunHistoryScreen()),
+    );
+    if (!mounted) return;
+    await _loadUnread();
+  }
+
+  /// Membuka halaman Chat Streak & Badge.
+  Future<void> _openStreaks() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const StreaksScreen()),
     );
 
     if (!mounted) return;
@@ -195,6 +261,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
 
+          // Tombol Profil.
+          if (_currentProfile != null)
+            IconButton(
+              tooltip: 'Profil',
+              icon: const Icon(Icons.person),
+              onPressed: () => _openProfile(_currentProfile!),
+            ),
+
           // Tombol Logout.
           IconButton(
             icon: const Icon(Icons.logout),
@@ -242,82 +316,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return const Center(child: Text('Data profil tidak tersedia'));
           }
 
-          return _buildProfile(snapshot.data!);
+          return _buildDashboard(snapshot.data!);
         },
       ),
     );
   }
 
   // ================================================================
-  // PROFILE CONTENT
+  // DASHBOARD CONTENT
   // ================================================================
 
-  Widget _buildProfile(UserProfile profile) {
+  Widget _buildDashboard(UserProfile profile) {
     final photo = profile.photoUrl ?? widget.user.photoURL;
 
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        // Foto profil.
-        Center(
-          child: CircleAvatar(
-            radius: 48,
-            backgroundImage: photo != null ? NetworkImage(photo) : null,
-            child: photo == null
-                ? Text(
-                    profile.displayName.isNotEmpty
-                        ? profile.displayName[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(fontSize: 36),
-                  )
-                : null,
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Nama pengguna.
-        Text(
-          profile.displayName,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-
-        Text(profile.email, textAlign: TextAlign.center),
-
-        const SizedBox(height: 16),
-
-        // Peringatan jika profil belum lengkap.
-        if (!profile.isComplete)
-          Card(
-            color: Colors.orange.shade50,
-            child: ListTile(
-              leading: const Icon(Icons.info, color: Colors.orange),
-              title: const Text('Lengkapi profil Anda'),
-              subtitle: const Text('NIM dan Program Studi belum diisi'),
-              onTap: () => _openProfile(profile),
-            ),
-          ),
-
-        // Informasi profil.
+        // Ringkasan akun → buka halaman Profil terpisah.
         Card(
           elevation: 2,
-          child: Column(
-            children: [
-              _row('NIM', profile.nim),
-              _row('Program Studi', profile.prodi),
-              _row('Angkatan', profile.angkatan?.toString()),
-              _row('No. HP', profile.phone),
-              _row('Role', profile.role),
-
-              ListTile(
-                trailing: const Icon(Icons.edit),
-                title: const Text('Ubah profil'),
-                onTap: () => _openProfile(profile),
-              ),
-            ],
+          child: ListTile(
+            leading: CircleAvatar(
+              radius: 24,
+              backgroundImage: photo != null ? NetworkImage(photo) : null,
+              child: photo == null
+                  ? Text(
+                      profile.displayName.isNotEmpty
+                          ? profile.displayName[0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(fontSize: 20),
+                    )
+                  : null,
+            ),
+            title: Text(
+              profile.displayName,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              profile.isComplete
+                  ? profile.email
+                  : 'Profil belum lengkap — ketuk untuk melengkapi',
+              style: profile.isComplete
+                  ? null
+                  : TextStyle(color: Colors.orange.shade800),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openProfile(profile),
           ),
         ),
+
+        const SizedBox(height: 8),
+
+        // Ringkasan Chat Streak & Badge.
+        StreakBadgeCard(summary: _streakSummary, onTap: _openStreaks),
 
         const SizedBox(height: 8),
 
@@ -358,19 +409,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: Text('Info teknis: FCM Token'),
           children: [FcmTokenCard()],
         ),
+        const SizedBox(height: 8),
+        // [Materi 12] kartu Lari: buka pelacak, atau langsung ke Riwayat
+        Card(
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openRun,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: Colors.deepOrange.shade700,
+                    child: const Icon(
+                      Icons.directions_run,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Lari',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          (_runTotals?.totalRuns ?? 0) > 0
+                              ? 'Total ${formatJarak(_runTotals!.totalDistanceM)} km • ${_runTotals!.totalRuns} lari'
+                              : 'Lacak jarak, waktu & pace lari Anda',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.onSurface
+                                .withValues(alpha: 0.72),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _openRunHistory,
+                    child: const Text('Riwayat'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
-    );
-  }
-
-  // ================================================================
-  // PROFILE ROW
-  // ================================================================
-
-  Widget _row(String label, String? value) {
-    return ListTile(
-      dense: true,
-      title: Text(label, style: const TextStyle(color: Colors.grey)),
-      trailing: Text(value ?? '-', style: const TextStyle(fontSize: 15)),
     );
   }
 }

@@ -121,7 +121,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
+        backgroundColor: ChatColors.appBar(context),
         foregroundColor: Colors.white,
         title: const Text('Pilih kontak'),
       ),

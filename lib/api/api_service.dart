@@ -9,6 +9,7 @@ import 'package:soal2_profil_app/api/api_config.dart';
 import 'package:soal2_profil_app/models/app_notification.dart';
 import 'package:soal2_profil_app/models/user_profile.dart';
 import 'package:soal2_profil_app/models/chat.dart';
+import 'package:soal2_profil_app/models/run.dart';
 
 /// Error dari API, berisi pesan yang siap ditampilkan ke user.
 class ApiException implements Exception {
@@ -263,7 +264,6 @@ class ApiService {
   /// Percakapan dibuat jika belum tersedia.
   static Future<Conversation> openChat(int userId) async {
     final json = await _send('POST', '/me/chats', body: {'user_id': userId});
-
     return Conversation.fromJson(json['data'] as Map<String, dynamic>);
   }
 
@@ -283,11 +283,8 @@ class ApiService {
       if (afterId != null) 'after_id=$afterId',
       if (beforeId != null) 'before_id=$beforeId',
     ];
-
     final query = params.isEmpty ? '' : '?${params.join('&')}';
-
     final json = await _send('GET', '/me/chats/$chatId/messages$query');
-
     return MessagePage(
       messages: (json['data'] as List)
           .map((item) => ChatMessage.fromJson(item as Map<String, dynamic>))
@@ -299,11 +296,11 @@ class ApiService {
   }
 
   /// POST /api/me/chats/{id}/messages
-  /// Mengirim pesan.
+  /// Mengirim pesan sekaligus menerima pembaruan streak (bila chat private).
   ///
   /// clientId yang sama boleh dikirim ulang.
   /// Server diharapkan tidak membuat pesan duplikat.
-  static Future<ChatMessage> sendMessage(
+  static Future<SendMessageResult> sendMessage(
     int chatId,
     String body,
     String clientId,
@@ -313,13 +310,73 @@ class ApiService {
       '/me/chats/$chatId/messages',
       body: {'body': body, 'client_id': clientId},
     );
-
-    return ChatMessage.fromJson(json['data'] as Map<String, dynamic>);
+    final rawStreak = json['streak'];
+    return SendMessageResult(
+      message: ChatMessage.fromJson(json['data'] as Map<String, dynamic>),
+      streak: rawStreak is Map<String, dynamic>
+          ? ChatStreak.fromJson(rawStreak)
+          : null,
+    );
   }
 
   /// PATCH /api/me/chats/{id}/read
   /// Menandai semua pesan dalam percakapan sudah dibaca.
   static Future<void> markChatRead(int chatId) async {
     await _send('PATCH', '/me/chats/$chatId/read');
+  }
+
+  /// GET /api/me/chats/{id}/streak
+  /// Mengambil detail streak & daftar tingkatan badge untuk satu chat private.
+  static Future<ChatStreakDetail> getChatStreak(int chatId) async {
+    final json = await _send('GET', '/me/chats/$chatId/streak');
+    final tiers = (json['tiers'] as List? ?? const [])
+        .map((t) => StreakBadge.fromJson(t as Map<String, dynamic>))
+        .toList();
+    return ChatStreakDetail(
+      streak: ChatStreak.fromJson(json['data'] as Map<String, dynamic>),
+      tiers: tiers.isEmpty ? StreakBadge.defaultTiers : tiers,
+    );
+  }
+
+  /// GET /api/me/streaks
+  /// Mengambil ringkasan semua chat streak & badge tertinggi milik user.
+  static Future<StreakSummary> getMyStreaks() async {
+    final json = await _send('GET', '/me/streaks');
+    return StreakSummary.fromJson(json['data'] as Map<String, dynamic>);
+  }
+  //  BAGIAN 4 — [Materi 12] Pelacak lari
+  // ================================================================
+
+  /// POST /api/me/runs — simpan satu lari (ringkasan + semua titik GPS).
+  /// clientId yang sama boleh dikirim ulang: server tidak membuat data dobel.
+  static Future<RunSummary> saveRun(NewRun run) async {
+    final json = await _send('POST', '/me/runs', body: run.toJson());
+    return RunSummary.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// GET /api/me/runs — riwayat lari saya + total.
+  ///   beforeId → halaman berikutnya (lari yang lebih lama)
+  static Future<RunHistoryPage> getRuns({int? beforeId, int limit = 20}) async {
+    final query =
+        '?limit=$limit${beforeId != null ? '&before_id=$beforeId' : ''}';
+    final json = await _send('GET', '/me/runs$query');
+    return RunHistoryPage(
+      items: (json['data'] as List)
+          .map((item) => RunSummary.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      hasMore: json['has_more'] as bool? ?? false,
+      totals: RunTotals.fromJson(json['summary'] as Map<String, dynamic>?),
+    );
+  }
+
+  /// GET /api/me/runs/{id} — detail + jalur lengkap.
+  static Future<RunDetail> getRun(int runId) async {
+    final json = await _send('GET', '/me/runs/$runId');
+    return RunDetail.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// DELETE /api/me/runs/{id}
+  static Future<void> deleteRun(int runId) async {
+    await _send('DELETE', '/me/runs/$runId');
   }
 }
