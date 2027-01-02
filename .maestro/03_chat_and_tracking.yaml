@@ -1,0 +1,45 @@
+appId: com.example.soal2_profil_app
+---
+# Skenario 3: Interaksi utama Chat (WhatsApp-style), Streak, dan Tracking Lari
+- launchApp
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 15000
+
+# 1. Buka daftar Chat & Pilih Kontak
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Chat baru"
+    timeout: 10000
+- tapOn: "Chat baru"
+- extendedWaitUntil:
+    visible: "Pilih kontak"
+    timeout: 10000
+- back
+
+# 2. Buka halaman Chat Streak & Badge
+- extendedWaitUntil:
+    visible: "Chat Streak & Badge"
+    timeout: 10000
+- tapOn: "Chat Streak & Badge"
+- extendedWaitUntil:
+    visible: "Chat Streak & Badge"
+    timeout: 10000
+- back
+- back
+
+# 3. Buka Riwayat Pelacak Lari dari Dashboard
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Riwayat"
+    direction: DOWN
+- tapOn: "Riwayat"
+- extendedWaitUntil:
+    visible: "Kembali"
+    timeout: 10000
+- tapOn: "Kembali"
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 10000

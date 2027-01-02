@@ -1,0 +1,11 @@
+appId: com.example.soal2_profil_app
+---
+# Skenario 4: Logout & kembali ke layar Login
+- launchApp
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 15000
+- tapOn: "Logout"
+- extendedWaitUntil:
+    visible: "Selamat Datang"
+    timeout: 15000
